@@ -1329,10 +1329,10 @@ var destroyAllFeatures;
         var parts = [];
         var deduped = [];
         if (data && data.copyrightText) {
-          parts.push($.trim(data.copyrightText));
+          parts.push(String(data.copyrightText).trim());
         }
         if (data && data.documentInfo && data.documentInfo.Credits) {
-          parts.push($.trim(data.documentInfo.Credits));
+          parts.push(String(data.documentInfo.Credits).trim());
         }
         $.each(parts, function () {
           if (this && $.inArray(this, deduped) === -1) {
