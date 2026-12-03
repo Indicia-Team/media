@@ -117,22 +117,28 @@ function initialiseTaxonTree() {
     $('#taxon-tree').jstree({
       plugins: ['search', 'sort', 'contextmenu'],
       core: {
-        data: function(node, callback) {
+        data: function (node, callback) {
           var url;
+
+          var allowDataEntry =
+            $('#allow-data-entry-only').is(':checked') ? 1 : 0;
 
           if (node.id === '#') {
             url = window.baseUrl +
               'index.php/taxontree_operation/tree/0/' +
-              taxon_list_id;
+              taxon_list_id +
+              '/true/' +
+              allowDataEntry;
           } else {
             url = window.baseUrl +
               'index.php/taxontree_operation/tree/' +
               node.id +
               '/' +
-              taxon_list_id;
+              taxon_list_id +
+              '/true/' +
+              allowDataEntry;
           }
-
-          $.getJSON(url, function(data) {
+          $.getJSON(url, function (data) {
             callback(data);
           });
         }
@@ -497,7 +503,8 @@ function loadTaxonDetails(meaningId,taxon_list_id) {
     meaningId +
     '/' +
     taxon_list_id;
-  $.getJSON(url, function(data) {
+  $.getJSON(url, function (data) {
+    console.log(data);
     var html = ' <strong>Occurrence count:</strong> '+data.occurrence_count;
     var minDate='';
     var maxDate=''
@@ -508,7 +515,13 @@ function loadTaxonDetails(meaningId,taxon_list_id) {
       var maxDate = data.max_date.substr(0,10);
     }
     html += ' <strong>First recorded</strong>: '+minDate+' <strong>Last recorded</strong>: '+maxDate;
-    html += '<br/>'+data.taxon_path.join(' > ');
+
+    const parents = data.taxon_path.map((name, i) =>
+      `<a href="javascript:loadTaxonDetails(${data.meaning_path[i]}, ${taxon_list_id})">${name}</a>`
+    );
+
+    html += '<br/>' + parents.join(' &gt; ');
+
     html += '<br/><div id="details"><div class="row" ><div class="col-md-12" >';
     if (data.groups && data.groups.length > 0) {
       $.each(data.groups, function(i, group) {
@@ -516,12 +529,23 @@ function loadTaxonDetails(meaningId,taxon_list_id) {
       });
     }
 
-    $.each(data.names, function(i, taxon) {
-      html += '<div class="panel panel-info">';
-      if (taxon.preferred === 't') {
-        html += '<div class="col-md-12 bg-success" ><small><strong>Preferred Name</strong></small></div>';
+    $.each(data.names, function (i, taxon) {
+      var bg = 'panel-default';
+      if ((taxon.preferred === 't') && (taxon.allow_data_entry === 't')) {
+        bg = 'panel-success';
       }
-      html += '<div class="panel-heading"> ';
+      if ((taxon.preferred === 't') && ((taxon.allow_data_entry === 'f') || (taxon.name_deprecated === 't'))) {
+        bg = 'panel-warning';
+      }
+      html += '<div class="panel '+bg+ ' ">';
+      if ( (taxon.preferred === 't') && (taxon.allow_data_entry === 't' )) {
+        html += '<div class="col-md-12 '+bg+' bg-success" ><small><strong>Preferred Name</strong></small></div>';
+      }
+      if ((taxon.preferred === 't') && ((taxon.allow_data_entry === 'f') || (taxon.name_deprecated === 't') ) )
+      {
+        html += '<div class="col-md-12 bg-warning" ><small><strong>Preferred Name</strong></small></div>';
+      }
+      html += '<div class="panel-heading "> ';
       html += '<h4 class="panel-title" >' ;
       if (taxon.language_iso === 'lat') {
         taxon.taxon  = '<i>'+taxon.taxon+'</i>';
@@ -555,6 +579,9 @@ function loadTaxonDetails(meaningId,taxon_list_id) {
       html += '</div> <!-- panel header -->';
       html += '<div id="taxon-panel-'+taxon.id+'" class="panel-collapse collapse" >';
       html += '<div class="panel-body" >';
+      if (taxon.taxon) {
+        html += '<p><strong>Name</strong> ' + taxon.taxon + '</p>';        
+      }
       if (taxon.rank) {
         html += '<p><strong>Rank</strong> ' + taxon.rank + '</p>';
       }
@@ -683,6 +710,10 @@ $('#taxon-list-select').on('change', function() {
   taxon_list_id = $(this).val();
   initialiseTaxonTree();
   loadTaxonListInfo();
+});
+
+$('#allow-data-entry-only').on('change', function () {
+  initialiseTaxonTree();
 });
 
 /**
