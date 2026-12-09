@@ -579,9 +579,12 @@ function loadTaxonDetails(meaningId,taxon_list_id) {
       html += '</div> <!-- panel header -->';
       html += '<div id="taxon-panel-'+taxon.id+'" class="panel-collapse collapse" >';
       html += '<div class="panel-body" >';
-      if (taxon.taxon) {
+      if (taxon.taxon) {        
         html += '<p><strong>Name</strong> ' + taxon.taxon + '</p>';        
       }
+      if (taxon.attribute) {
+        html += '<p><strong>Name</strong> ' + taxon.attribute + '</p>';        
+      }      
       if (taxon.rank) {
         html += '<p><strong>Rank</strong> ' + taxon.rank + '</p>';
       }
@@ -615,6 +618,15 @@ function loadTaxonDetails(meaningId,taxon_list_id) {
       html += '<p><strong>Name deprecated:</strong> ' +
         ((taxon.name_deprecated === 't') ? 'Yes' : 'No') +
         '</p>';
+      
+      if (taxon.attributes) {
+        html += '<p><strong>Attributes</strong><br/>'  
+        $.each(taxon.attributes, function(i,attribute_rec) {
+          html += attribute_rec.caption +'</br>'
+        }   );
+        html += '</p>';
+      }
+
       
       html += '</div> <!-- panel body --> '; 
 
