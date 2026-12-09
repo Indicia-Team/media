@@ -623,7 +623,7 @@ function loadTaxonDetails(meaningId,taxon_list_id) {
         html += '<p><strong>Attributes</strong><br/>'  
         $.each(taxon.attributes, function(i,attribute_rec) {
           if (attribute_rec.caption != 'resource' ) {
-            html += attribute_rec.caption + ':' + attribute_rec.value'</br>'
+            html += attribute_rec.caption + ':' + attribute_rec.value+'</br>';
           }
         }   );
         html += '</p>';
