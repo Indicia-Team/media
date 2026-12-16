@@ -66,6 +66,8 @@
    */
   var redetToTaxon = null;
 
+  var redetDialog;
+
   /**
    * Track templates loaded for each status to save unnecessary hits.
    */
@@ -185,7 +187,7 @@
   function resetCommentForm(formId, text) {
     $('#' + formId + ' textarea').val(text);
     $('#' + formId + ' input[type="text"]').val('');
-    $('#' + formId + '.template-save-cntr').hide();
+    $('#' + formId + ' .template-save-cntr').hide();
     $('#template-help-cntr').hide();
     $('#' + formId + ' .comment-edit').trigger('click');
     $('#' + formId + ' .comment-tools button').removeAttr('disabled');
@@ -199,17 +201,24 @@
    *   Verification buttons control element.
    * @param array occurrenceIds
    *   Array of occurrence IDs to redetermine.
+   * @param string heading
+   *   Dialog heading.
    * @param bool forceSelection
    *   Whether to force the selection of records, disallowing whole grid
    *   redets.
    */
-  function showRedetFormForOccurrenceIds(el, occurrenceIds, forceSelection) {
+  function showRedetFormForOccurrenceIds(el, occurrenceIds, heading, forceSelection) {
+    redetToTaxon = null;
+    resetCommentForm('redet-form', 'Redetermined from {{ rank }} {{ taxon full name }} to {{ new rank }} {{ new taxon full name }}.');
+    $('#redet-species, #redet-template').val('');
+    $('#redet-species\\:taxon').prop('disabled', false);
+    $('#redet-form legend span:last-child').text(heading);
     if (el.settings.verificationTemplates) {
       loadVerificationTemplates('DT', '#redet-template');
     }
     $('#redet-form').data('ids', JSON.stringify(occurrenceIds));
     $('#redet-form').data('force-selection', forceSelection === true);
-    $.fancybox.open({
+    redetDialog = $.fancybox.open({
       src: $('#redet-form'),
       type: 'html',
       opts: {
@@ -220,6 +229,7 @@
         }
       }
     });
+    return redetDialog;
   }
 
   /**
@@ -227,9 +237,7 @@
    */
   function showRedetForm(el) {
     const todoListInfo = getTodoListInfo();
-    redetToTaxon = null;
     let heading;
-    resetCommentForm('redet-form', 'Redetermined from {{ rank }} {{ taxon full name }} to {{ new rank }} {{ new taxon full name }}.');
     if (todoListInfo.mode === 'selection' && todoListInfo.total.value === 0) {
       alert(indiciaData.lang.verificationButtons.nothingSelected);
       return;
@@ -247,8 +255,51 @@
       heading = 'Redetermine record ' + doc.id;
       $('#redet-form .multiple-warning').hide();
     }
-    $('#redet-form legend span:last-child').text('').append(heading);
-    showRedetFormForOccurrenceIds(el, todoListInfo.ids);
+    showRedetFormForOccurrenceIds(el, todoListInfo.ids, heading);
+  }
+
+  /**
+   * Open the single-record redetermination form with the classifier's taxon.
+   */
+  function showClassifierRedetForm(el, occurrenceId, taxaTaxonListId) {
+    $('#redet-form .multiple-warning').hide();
+    const dialog = showRedetFormForOccurrenceIds(el, [occurrenceId], 'Redetermine record ' + occurrenceId, true);
+    const taxonInput = $('#redet-species\\:taxon');
+    const lookupControls = $('#redet-species\\:taxon, #apply-redet, #redet-form .comment-save-template, #redet-form .comment-show-preview');
+    lookupControls.prop('disabled', true);
+    let taxon;
+    $.ajax({
+      url: indiciaData.warehouseUrl + 'index.php/services/data/taxa_search',
+      data: {
+        mode: 'json',
+        nonce: indiciaData.read.nonce,
+        auth_token: indiciaData.read.auth_token,
+        taxon_list_id: indiciaData.mainTaxonListId,
+        taxa_taxon_list_id: taxaTaxonListId
+      },
+      dataType: 'jsonp',
+      crossDomain: true,
+      timeout: 10000
+    })
+    .done(function (data) {
+      if (Array.isArray(data)) {
+        taxon = data.find(item => item && item.taxon && item.taxa_taxon_list_id &&
+          String(item.taxa_taxon_list_id) === String(taxaTaxonListId));
+      }
+    })
+    .always(function () {
+      if (dialog !== redetDialog || dialog.isClosing) {
+        return;
+      }
+      lookupControls.prop('disabled', false);
+      if (!taxon) {
+        alert(indiciaData.lang.verificationButtons.classifierTaxonLookupError);
+        return;
+      }
+      redetToTaxon = taxon;
+      $('#redet-species').val(taxon.taxa_taxon_list_id);
+      taxonInput.val(taxon.taxon);
+    });
   }
 
   /**
@@ -450,7 +501,7 @@
   function redetFormSubmit(el) {
     if ($('#redet-species').val() === '') {
       redetFormValidator.showErrors({ 'redet-species:taxon': 'Please type a few characters then choose a name from the list of suggestions' });
-    } else if (redetFormValidator.numberOfInvalids() === 0) {
+    } else if (redetFormValidator.form()) {
       var wholeTable = multiselectWholeTableMode() && !$('#redet-form').data('force-selection');
       if (wholeTable) {
         doRedeterminationWholeTable($('#redet-species').val(), $('#redet-form').find('.comment-textarea').val());
@@ -810,26 +861,8 @@
     });
 
     indiciaFns.on('click', '.classifier-suggestion', [], (e) => {
-      $('#redet-form .multiple-warning').hide();
-      showRedetFormForOccurrenceIds(el, [$(e.currentTarget).data('occurrence_id')], true);
-      $.ajax({
-        url: indiciaData.warehouseUrl + 'index.php/services/data/taxa_search',
-        data: {
-          mode: 'json',
-          nonce: indiciaData.read.nonce,
-          auth_token: indiciaData.read.auth_token,
-          taxon_list_id: indiciaData.mainTaxonListId,
-          taxa_taxon_list_id: $(e.currentTarget).data('taxa_taxon_list_id')
-        },
-        dataType: 'jsonp',
-        crossDomain: true
-      })
-      .done(function(data) {
-        if (data.length > 0) {
-          $('#redet-species').val(data[0].taxa_taxon_list_id);
-          $('#redet-species\\:taxon').val(data[0].taxon);
-        }
-      });
+      const suggestion = $(e.currentTarget);
+      showClassifierRedetForm(el, suggestion.data('occurrence_id'), suggestion.data('taxa_taxon_list_id'));
     });
 
   }
@@ -2054,7 +2087,8 @@
       });
       conversions['new taxon'] = redetToTaxon.taxon;
       conversions['new common name'] = [redetToTaxon.default_common_name, redetToTaxon.preferred_taxon];
-      conversions['new rank'] = redetToTaxon.taxon_rank.charAt(0).toLowerCase() + redetToTaxon.taxon_rank.slice(1);
+      const rank = redetToTaxon.taxon_rank;
+      conversions['new rank'] = rank ? rank.charAt(0).toLowerCase() + rank.slice(1) : indiciaData.lang.verificationButtons.unknown;
     }
     return indiciaFns.applyVerificationTemplateSubsitutions(text, conversions);
   }
@@ -2114,8 +2148,6 @@
         const buttonEl = $('#' + el.settings.id + '-buttons');
         resetCommentForm('verification-form', '');
         $('.external-record-link').remove();
-        // Reset the redetermination form.
-        $('#redet-form :input').val('');
         if (tr) {
           // Update the view and edit button hrefs. This allows the user to
           // right click and open in a new tab, rather than have an active
