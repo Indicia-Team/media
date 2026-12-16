@@ -414,15 +414,20 @@
         $.each(doc.identification.classifier.suggestions, function() {
 
           let choiceInfo = [];
-          if (this.human_chosen === 'true') {
-            choiceInfo.push(indiciaData.lang.classifier.suggestionHumanChosen);
+          if (this.human_chosen === 'true' && this.classifier_chosen === 'true') {
+            choiceInfo.push(indiciaData.lang.classifier.suggestionHumanAndClassifierChosen);
           }
-          if (this.classifier_chosen === 'true') {
-            choiceInfo.push(indiciaData.lang.classifier.suggestionClassifierChosen);
-          } else if (this.human_chosen !== 'true') {
-            // Display classifier not chosen label but only if not human
-            // chosen.
-            choiceInfo.push(indiciaData.lang.classifier.suggestionNotChosen);
+          else {
+            if (this.human_chosen === 'true') {
+              choiceInfo.push(indiciaData.lang.classifier.suggestionHumanChosen);
+            }
+            if (this.classifier_chosen === 'true') {
+              choiceInfo.push(indiciaData.lang.classifier.suggestionClassifierChosen);
+            } else if (this.human_chosen !== 'true') {
+              // Display classifier not chosen label but only if not human
+              // chosen.
+              choiceInfo.push(indiciaData.lang.classifier.suggestionNotChosen);
+            }
           }
           if (this.probability_given > 0.7) {
             probabilityClass = 'high';
